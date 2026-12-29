@@ -1,2 +1,0 @@
-send('first')
-send('second')

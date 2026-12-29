@@ -1,1 +1,0 @@
-not ready or send()

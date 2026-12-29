@@ -1,2 +1,0 @@
-while count <= limit:
-    update()
