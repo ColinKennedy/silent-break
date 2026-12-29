@@ -9,7 +9,10 @@ review. It does not establish a change in runtime behavior.
 
 Git mode uses modified files and renames detected by Git among tracked
 regular `.py` and `.pyw` files. Added and deleted files have no counterpart.
-Both paths and contents must be UTF-8. Worktree mode also reads tracked edits from disk relative to the repository root.
+Both paths and contents must be UTF-8.
+`git --worktree` compares the base commit (HEAD by default) with tracked
+files on disk. It includes staged and unstaged edits. A commit supplied
+with `--head` and the worktree cannot both be the later snapshot.
 Untracked files have no base version and are skipped. The CLI reads committed blobs directly and
 buffers reports until every comparison succeeds. File mode compares the
 two supplied files regardless of extension.

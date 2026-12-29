@@ -24,20 +24,19 @@ struct Cli {
 enum Input {
     /// Compare two Python files without executing them.
     Files { before: PathBuf, after: PathBuf },
-    /// Compare a commit with tracked files on disk, including staged and unstaged edits.
-    Worktree {
-        #[arg(long, default_value = "HEAD")]
-        base: String,
-    },
-    /// Compare committed Python files in the current repository.
+    /// Compare a Git revision with another commit or tracked files on disk.
     Git {
+        /// Earlier commit. Defaults to HEAD with --worktree.
+        #[arg(long, required_unless_present = "worktree")]
+        base: Option<String>,
+        /// Later commit. Defaults to HEAD for commit comparisons.
+        #[arg(long, conflicts_with = "worktree")]
+        head: Option<String>,
+        /// Use tracked files on disk, including staged and unstaged edits.
         #[arg(long)]
-        base: String,
-        #[arg(long, default_value = "HEAD")]
-        head: String,
+        worktree: bool,
     },
 }
-
 struct Source {
     path: String,
     text: String,
@@ -59,11 +58,18 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
         Input::Files { before, after } => {
             report.compare(Source::read(before)?, Source::read(after)?)?;
         }
-        Input::Worktree { base } => {
-            revisions::compare(&base, None, |old, new| report.compare(old, new))?;
-        }
-        Input::Git { base, head } => {
-            revisions::compare(&base, Some(&head), |old, new| report.compare(old, new))?;
+        Input::Git {
+            base,
+            head,
+            worktree,
+        } => {
+            let base = base.as_deref().unwrap_or("HEAD");
+            let target = if worktree {
+                None
+            } else {
+                Some(head.as_deref().unwrap_or("HEAD"))
+            };
+            revisions::compare(base, target, |old, new| report.compare(old, new))?;
         }
     }
 

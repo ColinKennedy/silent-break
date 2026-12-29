@@ -70,12 +70,12 @@ python -m pip install "git+https://github.com/ColinKennedy/silent-break.git"
 
 | Command | Earlier version | Later version |
 | --- | --- | --- |
-| `silent-break worktree` | Last commit (`HEAD`) | Tracked files on disk, including staged and unstaged edits |
+| `silent-break git --worktree` | Last commit (`HEAD`) | Tracked files on disk, including staged and unstaged edits |
 | `silent-break git --base origin/master --head HEAD` | Local copy of the remote master tip | Last commit on your branch, excluding uncommitted edits |
-| `silent-break worktree --base origin/master` | Local copy of the remote master tip | Tracked files on disk, including your branch commits and local edits |
+| `silent-break git --base origin/master --worktree` | Local copy of the remote master tip | Tracked files on disk, including your branch commits and local edits |
 
 For example, commit the **before** version of `load`, then edit it to match
-**after**. Before you commit again, `silent-break worktree --stats` reports
+**after**. Before you commit again, `silent-break git --worktree --stats` reports
 WC101 and this summary on stderr.
 
 ```text
@@ -87,7 +87,9 @@ calls include additions, removals and ambiguous matches. After you commit
 the edit, a clean worktree has nothing to compare. Use
 `silent-break git --base HEAD~1 --head HEAD` to review that commit.
 
-Both modes skip untracked files. Git mode compares the specified commits
+Choose either `--head` (a commit) or `--worktree` (tracked files on disk).
+With `--worktree`, the base defaults to `HEAD`. Without it, the later commit
+defaults to `HEAD` and you supply the base. Commit comparisons use the two revisions
 directly. Fetch the base first and use the merge base to isolate branch work.
 Use `--json` for machine-readable findings and `--stats` for coverage counts.
 You can combine both flags with any command.

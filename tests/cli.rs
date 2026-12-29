@@ -242,8 +242,26 @@ fn worktree_includes_staged_and_unstaged_edits_with_stats_on_stderr() {
     fs::write(root.join("untracked.py"), "bad syntax!").unwrap();
     let result = run(
         &root.join("sub"),
-        &["worktree", "--json", "--stats", "--fail-on-change"],
+        &["git", "--worktree", "--json", "--stats", "--fail-on-change"],
         1,
+    );
+    let explicit = run(root, &["git", "--base", "HEAD", "--worktree", "--json"], 0);
+    assert_eq!(result.stdout, explicit.stdout);
+    let committed = run(
+        root,
+        &["git", "--base", "HEAD", "--head", "HEAD", "--json"],
+        0,
+    );
+    assert_eq!(String::from_utf8(committed.stdout).unwrap().trim(), "[]");
+    let conflict = run(
+        root,
+        &["git", "--base", "HEAD", "--head", "HEAD", "--worktree"],
+        2,
+    );
+    assert!(
+        String::from_utf8(conflict.stderr)
+            .unwrap()
+            .contains("cannot be used with")
     );
     let findings: Vec<Value> = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(findings.len(), 2);
