@@ -25,9 +25,8 @@ fn compare(old: &str, new: &str) -> Vec<Value> {
 
 #[test]
 fn handler_now_covers_nested_parse() {
-    let from = include_str!("fixtures/handler/before.py");
-    let to = include_str!("fixtures/handler/after.py");
-    assert!(compare(from, include_str!("fixtures/handler/equivalent.py")).is_empty());
+    let from = include_str!("fixtures/warning/handler/before.py");
+    let to = include_str!("fixtures/warning/handler/after.py");
     let changes = compare(from, to);
     assert_eq!(changes.len(), 1);
     let item = &changes[0];
@@ -45,17 +44,16 @@ fn handler_now_covers_nested_parse() {
 
 #[test]
 fn exceptions_only_cover_try_body() {
-    let from = include_str!("fixtures/try_suites/before.py");
-    let changes = compare(from, include_str!("fixtures/try_suites/after.py"));
+    let from = include_str!("fixtures/warning/try_suites/before.py");
+    let changes = compare(from, include_str!("fixtures/warning/try_suites/after.py"));
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0]["callee"], "a");
-    assert!(compare(from, &from.replace("OSError", "(OSError)")).is_empty());
 }
 
 #[test]
 fn nested_handlers_and_bare_except() {
-    let old = include_str!("fixtures/nested_handlers/before.py");
-    let new = include_str!("fixtures/nested_handlers/after.py");
+    let old = include_str!("fixtures/warning/nested_handlers/before.py");
+    let new = include_str!("fixtures/warning/nested_handlers/after.py");
     assert_eq!(
         compare(old, new)[0]["after"]["context"],
         serde_json::json!(["except", "except* OSError"])
@@ -63,19 +61,17 @@ fn nested_handlers_and_bare_except() {
 }
 
 #[test]
-fn early_exit_and_equivalent_positive_branch() {
-    let old = include_str!("fixtures/early_exit/before.py");
-    let new = include_str!("fixtures/early_exit/equivalent.py");
-    assert!(compare(old, new).is_empty());
-    let changed = compare(old, include_str!("fixtures/early_exit/after.py"));
+fn call_moves_before_early_exit() {
+    let old = include_str!("fixtures/warning/early_exit/before.py");
+    let changed = compare(old, include_str!("fixtures/warning/early_exit/after.py"));
     assert_eq!(changed[0]["code"], "SB102");
     assert_eq!(changed[0]["before"]["context"][0], "if ok");
 }
 
 #[test]
 fn elif_and_else_track_prior_tests() {
-    let new = include_str!("fixtures/branches/after.py");
-    let changes = compare(include_str!("fixtures/branches/before.py"), new);
+    let new = include_str!("fixtures/warning/branches/after.py");
+    let changes = compare(include_str!("fixtures/warning/branches/before.py"), new);
     assert_eq!(
         changes[0]["after"]["context"],
         serde_json::json!(["unless ok", "if valid"])
@@ -88,8 +84,8 @@ fn elif_and_else_track_prior_tests() {
 
 #[test]
 fn loop_context_excludes_iterator_and_else() {
-    let new = include_str!("fixtures/loop/after.py");
-    let changes = compare(include_str!("fixtures/loop/before.py"), new);
+    let new = include_str!("fixtures/warning/loop/after.py");
+    let changes = compare(include_str!("fixtures/warning/loop/before.py"), new);
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0]["code"], "SB103");
     assert_eq!(changes[0]["callee"], "process");
@@ -98,8 +94,8 @@ fn loop_context_excludes_iterator_and_else() {
 #[test]
 fn context_managers_enter_left_to_right() {
     let changes = compare(
-        include_str!("fixtures/managers/before.py"),
-        include_str!("fixtures/managers/after.py"),
+        include_str!("fixtures/warning/managers/before.py"),
+        include_str!("fixtures/warning/managers/after.py"),
     );
     assert_eq!(changes.len(), 2);
     assert_eq!(changes[0]["code"], "SB104");
@@ -115,16 +111,16 @@ fn context_managers_enter_left_to_right() {
 
 #[test]
 fn skip_ambiguous_and_deferred_calls() {
-    let old = include_str!("fixtures/deferred/before.py");
-    let new = include_str!("fixtures/deferred/after.py");
+    let old = include_str!("fixtures/good/deferred/before.py");
+    let new = include_str!("fixtures/good/deferred/after.py");
     assert!(compare(old, new).is_empty());
     assert!(compare(new, old).is_empty());
 }
 
 #[test]
 fn does_not_report_expression_renames_or_mock_argument_changes() {
-    let old = include_str!("fixtures/renames/before.py");
-    let new = include_str!("fixtures/renames/after.py");
+    let old = include_str!("fixtures/good/renames/before.py");
+    let new = include_str!("fixtures/good/renames/after.py");
     assert!(compare(old, new).is_empty());
 }
 
@@ -151,9 +147,13 @@ fn compares_committed_blobs_from_subdirectory_and_handles_errors() {
     let root = dir.path();
     git(root, &["init", "-q"]);
     fs::create_dir(root.join("sub")).unwrap();
-    for (i, content) in ["send()\n", "if ok:\n    send()\n", "bad syntax!\n"]
-        .iter()
-        .enumerate()
+    for (i, content) in [
+        "send()\n",
+        include_str!("fixtures/error/invalid_syntax/before.py"),
+        include_str!("fixtures/error/invalid_syntax/after.py"),
+    ]
+    .iter()
+    .enumerate()
     {
         fs::write(root.join("two words.py"), content).unwrap();
         fs::write(
@@ -190,25 +190,19 @@ fn compares_committed_blobs_from_subdirectory_and_handles_errors() {
 }
 
 #[test]
-fn equivalent_conditional_expressions_keep_the_guard() {
-    let old = include_str!("fixtures/short_circuit/before.py");
-    for new in [
-        include_str!("fixtures/short_circuit/conditional.py"),
-        include_str!("fixtures/short_circuit/and_guard.py"),
-        include_str!("fixtures/short_circuit/or_guard.py"),
-    ] {
-        assert!(compare(old, new).is_empty());
-    }
+fn reversed_short_circuit_changes_the_guard() {
+    let old = include_str!("fixtures/warning/short_circuit/before.py");
+
     assert_eq!(
-        compare(old, include_str!("fixtures/short_circuit/reversed.py"))[0]["code"],
+        compare(old, include_str!("fixtures/warning/short_circuit/after.py"))[0]["code"],
         "SB102"
     );
 }
 
 #[test]
 fn repeated_calls_follow_their_arguments_not_their_positions() {
-    let from = include_str!("fixtures/repeated/before.py");
-    let to = include_str!("fixtures/repeated/after.py");
+    let from = include_str!("fixtures/warning/repeated/before.py");
+    let to = include_str!("fixtures/warning/repeated/after.py");
     let changes = compare(from, to);
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0]["before"]["line"], 2);
@@ -218,8 +212,8 @@ fn repeated_calls_follow_their_arguments_not_their_positions() {
 
 #[test]
 fn repeated_identical_calls_are_not_paired_by_position() {
-    let old = include_str!("fixtures/ambiguous/before.py");
-    let new = include_str!("fixtures/ambiguous/after.py");
+    let old = include_str!("fixtures/warning/ambiguous/before.py");
+    let new = include_str!("fixtures/warning/ambiguous/after.py");
     let changes = compare(old, new);
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0]["after"]["line"], 3);
@@ -274,17 +268,16 @@ fn worktree_includes_staged_and_unstaged_edits_with_stats_on_stderr() {
 
 #[test]
 fn same_depth_guard_change_identifies_the_boundary_case() {
-    let old = include_str!("fixtures/boundary/before.py");
-    let changes = compare(old, include_str!("fixtures/boundary/after.py"));
+    let old = include_str!("fixtures/warning/boundary/before.py");
+    let changes = compare(old, include_str!("fixtures/warning/boundary/after.py"));
     assert_eq!(changes[0]["code"], "SB102");
     assert!(changes[0]["advice"].as_str().unwrap().contains("equality"));
-    assert!(compare(old, &old.replace("size", "length")).is_empty());
 }
 
 #[test]
 fn nested_contexts_report_only_the_changed_boundaries() {
-    let old = include_str!("fixtures/nested_contexts/before.py");
-    let new = include_str!("fixtures/nested_contexts/after.py");
+    let old = include_str!("fixtures/warning/nested_contexts/before.py");
+    let new = include_str!("fixtures/warning/nested_contexts/after.py");
     let changes = compare(old, new);
     assert_eq!(changes.len(), 2);
     assert_eq!(changes[0]["code"], "SB103");
@@ -293,7 +286,41 @@ fn nested_contexts_report_only_the_changed_boundaries() {
 
 #[test]
 fn try_else_preserves_failure_boundary() {
-    let old = include_str!("fixtures/try_else/before.py");
-    let new = include_str!("fixtures/try_else/after.py");
+    let old = include_str!("fixtures/good/try_else/before.py");
+    let new = include_str!("fixtures/good/try_else/after.py");
     assert!(compare(old, new).is_empty());
+}
+
+#[test]
+fn every_fixture_matches_its_directory() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    for (group, status) in [("good", 0), ("warning", 1), ("error", 2)] {
+        for entry in fs::read_dir(root.join(group)).unwrap() {
+            let dir = entry.unwrap().path();
+            if !dir.is_dir() {
+                continue;
+            }
+            let out = run(
+                &dir,
+                &[
+                    "files",
+                    "before.py",
+                    "after.py",
+                    "--json",
+                    "--fail-on-change",
+                ],
+                status,
+            );
+            if status == 2 {
+                assert!(out.stdout.is_empty());
+                assert!(
+                    String::from_utf8_lossy(&out.stderr).contains("after after.py"),
+                    "{dir:?}"
+                );
+            } else {
+                let findings: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
+                assert_eq!(findings.is_empty(), status == 0, "{dir:?}");
+            }
+        }
+    }
 }

@@ -36,23 +36,23 @@ def load(value: int) -> int:
 | `load(0)` | Returns `0` for a missing value | Returns `0` |
 | **`load(-1)`** | **Raises `ValueError("negative")`** | **Returns `0`** |
 
-Compare the complete [before](tests/fixtures/handler/before.py) and
-[after](tests/fixtures/handler/after.py) files from the repository root.
+Compare the complete [before](tests/fixtures/warning/handler/before.py) and
+[after](tests/fixtures/warning/handler/after.py) files from the repository root.
 
 ```sh
-silent-break files tests/fixtures/handler/before.py tests/fixtures/handler/after.py
+silent-break files tests/fixtures/warning/handler/before.py tests/fixtures/warning/handler/after.py
 ```
 
 ```text
 SB101 parse() in load has different exception handlers
-  Before  tests/fixtures/handler/before.py:21  none
-  After   tests/fixtures/handler/after.py:17  except ValueError
+  Before  tests/fixtures/warning/handler/before.py:21  none
+  After   tests/fixtures/warning/handler/after.py:17  except ValueError
   Make this call raise a matching exception. If it should still propagate, keep the call outside the protected block and test the original fallback separately.
 ```
 
 The report identifies the new handler around `parse`. To preserve the original
 behavior, move parsing back outside the protected block or use
-[`try … else`](tests/fixtures/handler/equivalent.py). Test both `load(0)` and
+[`try … else`](tests/fixtures/good/handler/after.py). Test both `load(0)` and
 `load(-1)` so a missing value and an invalid one stay distinguishable.
 
 ## Install and run

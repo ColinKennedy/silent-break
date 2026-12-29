@@ -2,14 +2,15 @@
 
 ## One regression and one equivalent rewrite
 
-Run these commands from [the handler fixture](../tests/fixtures/handler).
+Run these commands from [the handler fixture](../tests/fixtures/warning/handler).
 Only run CrossHair on trusted code. The static checker reads the files.
 
 ```sh
 silent-break files before.py after.py --stats
-silent-break files before.py equivalent.py --stats
+silent-break files ../../good/handler/before.py ../../good/handler/after.py --stats
 uvx --from crosshair-tool==0.0.119 crosshair diffbehavior before.load after.load
-uvx --from crosshair-tool==0.0.119 crosshair diffbehavior before.load equivalent.load
+cd ../../good/handler
+uvx --from crosshair-tool==0.0.119 crosshair diffbehavior before.load after.load
 ```
 
 The first comparison reports SB101 on parse. CrossHair finds that input -1
@@ -18,10 +19,10 @@ comparison preserves the exception boundary by putting parse in the else
 suite. Neither tool reports a difference. The static evidence locates the
 edit, and the executable comparison supplies a distinguishing input.
 
-The [repeated call fixture](../tests/fixtures/repeated) moves the second
+The [repeated call fixture](../tests/fixtures/warning/repeated) moves the second
 send under a guard, reorders the calls and inserts a third send. Pairing by
 name alone skipped the case. Matching distinct argument expressions reports
-SB102 on the second send. The [ambiguous fixture](../tests/fixtures/ambiguous)
+SB102 on the second send. The [ambiguous fixture](../tests/fixtures/warning/ambiguous)
 leaves identical duplicates unpaired.
 
 ## Repository checks
