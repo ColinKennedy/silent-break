@@ -44,7 +44,7 @@ silent-break files tests/fixtures/handler/before.py tests/fixtures/handler/after
 ```
 
 ```text
-WC101 parse() in load has different exception handlers
+SB101 parse() in load has different exception handlers
   Before  tests/fixtures/handler/before.py:21  none
   After   tests/fixtures/handler/after.py:17  except ValueError
   Make this call raise a matching exception. If it should still propagate, keep the call outside the protected block and test the original fallback separately.
@@ -76,7 +76,7 @@ python -m pip install "git+https://github.com/ColinKennedy/silent-break.git"
 
 For example, commit the **before** version of `load`, then edit it to match
 **after**. Before you commit again, `silent-break git --worktree --stats` reports
-WC101 and this summary on stderr.
+SB101 and this summary on stderr.
 
 ```text
 Files compared: 1. Calls paired: 4. Unpaired before: 0. Unpaired after: 0. Findings: 1.

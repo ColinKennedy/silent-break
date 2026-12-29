@@ -12,7 +12,7 @@ uvx --from crosshair-tool==0.0.119 crosshair diffbehavior before.load after.load
 uvx --from crosshair-tool==0.0.119 crosshair diffbehavior before.load equivalent.load
 ```
 
-The first comparison reports WC101 on parse. CrossHair finds that input -1
+The first comparison reports SB101 on parse. CrossHair finds that input -1
 raises ValueError in the original and returns 0 in the rewrite. The second
 comparison preserves the exception boundary by putting parse in the else
 suite. Neither tool reports a difference. The static evidence locates the
@@ -21,7 +21,7 @@ edit, and the executable comparison supplies a distinguishing input.
 The [repeated call fixture](../tests/fixtures/repeated) moves the second
 send under a guard, reorders the calls and inserts a third send. Pairing by
 name alone skipped the case. Matching distinct argument expressions reports
-WC102 on the second send. The [ambiguous fixture](../tests/fixtures/ambiguous)
+SB102 on the second send. The [ambiguous fixture](../tests/fixtures/ambiguous)
 leaves identical duplicates unpaired.
 
 ## Repository checks
@@ -35,7 +35,7 @@ counts cover modeled calls within compared files only.
 | tach-signatures | 1e762b4 to e140c7a | 10 | 375 | 193 / 346 | 18 |
 
 One changed commit guard in Snapshot.__init__ produces multiple call
-findings. A renamed exception also triggers WC101. These counts measure
+findings. A renamed exception also triggers SB101. These counts measure
 review volume, not bugs. The [blind review study](plans/evaluation.md)
 remains open. These samples are unsuitable as fresh evaluation cases.
 

@@ -34,10 +34,10 @@ names within compared files. It excludes syntax the collector skips.
 
 | Rule | What the comparison sees | How to check |
 | --- | --- | --- |
-| WC101 | Handler types and order around a try body, including bare except and except* | Make the call raise a matching error and observe the fallback or propagation. |
-| WC102 | Branch depth and polarity for if, elif, else, conditional expressions, short-circuit operands and simple early exits | Exercise both paths and check whether the operation occurs. |
-| WC103 | Loop depth and kind, including async for and while tests | Check the number and order of calls with zero and two iterations. |
-| WC104 | Context manager depth and sync or async form | Observe resource state at the call and after failure. |
+| SB101 | Handler types and order around a try body, including bare except and except* | Make the call raise a matching error and observe the fallback or propagation. |
+| SB102 | Branch depth and polarity for if, elif, else, conditional expressions, short-circuit operands and simple early exits | Exercise both paths and check whether the operation occurs. |
+| SB103 | Loop depth and kind, including async for and while tests | Check the number and order of calls with zero and two iterations. |
+| SB104 | Context manager depth and sync or async form | Observe resource state at the call and after failure. |
 
 A try block's handlers exclude its own except, else and finally suites.
 An iterator expression runs outside its for body. Context managers enter

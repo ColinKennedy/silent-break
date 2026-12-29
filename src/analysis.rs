@@ -9,37 +9,37 @@ use std::{collections::BTreeMap, fmt};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub enum Rule {
-    WC101,
-    WC102,
-    WC103,
-    WC104,
+    SB101,
+    SB102,
+    SB103,
+    SB104,
 }
 
 impl Rule {
     fn advice(self, from: &[Frame], to: &[Frame]) -> &'static str {
         match self {
-            Self::WC101 if from.is_empty() => {
+            Self::SB101 if from.is_empty() => {
                 "Make this call raise a matching exception. If it should still propagate, keep the call outside the protected block and test the original fallback separately."
             }
-            Self::WC101 if to.is_empty() => {
+            Self::SB101 if to.is_empty() => {
                 "Make this call raise a previously handled error. Verify whether the caller still needs the fallback before restoring the handler."
             }
-            Self::WC102 if from.iter().zip(to).any(|(a, b)| a.changed_operator(b)) => {
+            Self::SB102 if from.iter().zip(to).any(|(a, b)| a.changed_operator(b)) => {
                 "Test an input that distinguishes the two comparisons, including equality for an inclusive boundary. Verify whether the call should run."
             }
-            Self::WC102 if from.is_empty() => {
+            Self::SB102 if from.is_empty() => {
                 "Exercise the path that now skips this call. Check whether its result or side effects are still required there."
             }
-            Self::WC101 => {
+            Self::SB101 => {
                 "If this call raises a matching error, should the handler run? Check for renamed exceptions and test the failure path before changing the boundary."
             }
-            Self::WC102 => {
+            Self::SB102 => {
                 "Check whether another step now enforces the guard. Test both paths before deciding to restore the original condition."
             }
-            Self::WC103 => {
+            Self::SB103 => {
                 "Check how often this call should run. Verify its count and order with zero and two iterations."
             }
-            Self::WC104 => {
+            Self::SB104 => {
                 "Check whether the context should be active during this call. Test resource state and cleanup when the call fails."
             }
         }
@@ -74,12 +74,12 @@ impl Frame<'_> {
     fn changed(&self, other: &Self) -> bool {
         self.label != other.label
             || match self.rule {
-                Rule::WC101 => {
+                Rule::SB101 => {
                     self.expression.map(ComparableExpr::from)
                         != other.expression.map(ComparableExpr::from)
                 }
-                Rule::WC102 | Rule::WC103 => self.changed_operator(other),
-                Rule::WC104 => false,
+                Rule::SB102 | Rule::SB103 => self.changed_operator(other),
+                Rule::SB104 => false,
             }
     }
     fn describe(&self, source: &str) -> String {
@@ -188,10 +188,10 @@ impl fmt::Display for Location {
 impl fmt::Display for Finding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let label = match self.code {
-            Rule::WC101 => "exception handlers",
-            Rule::WC102 => "branch conditions",
-            Rule::WC103 => "enclosing loops",
-            Rule::WC104 => "active context managers",
+            Rule::SB101 => "exception handlers",
+            Rule::SB102 => "branch conditions",
+            Rule::SB103 => "enclosing loops",
+            Rule::SB104 => "active context managers",
         };
         let code = self.code;
         write!(
@@ -220,7 +220,7 @@ impl Report {
             };
             for (previous, current) in pairs(previous_group, &group) {
                 self.paired += 1;
-                for code in [Rule::WC101, Rule::WC102, Rule::WC103, Rule::WC104] {
+                for code in [Rule::SB101, Rule::SB102, Rule::SB103, Rule::SB104] {
                     let relevant = |frame: &&Frame| frame.rule == code;
                     let from: Vec<_> = previous.context.iter().filter(relevant).copied().collect();
                     let to: Vec<_> = current.context.iter().filter(relevant).copied().collect();

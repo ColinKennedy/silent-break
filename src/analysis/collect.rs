@@ -46,7 +46,7 @@ impl<'a> Collector<'a> {
         {
             self.guard(&unary.operand, !truth);
         } else {
-            self.push(Rule::WC102, if truth { "if" } else { "unless" }, Some(test));
+            self.push(Rule::SB102, if truth { "if" } else { "unless" }, Some(test));
         }
     }
 
@@ -107,7 +107,7 @@ impl<'a> Visitor<'a> for Collector<'a> {
             Stmt::Try(block) => {
                 for ExceptHandler::ExceptHandler(handler) in &block.handlers {
                     self.push(
-                        Rule::WC101,
+                        Rule::SB101,
                         if block.is_star { "except*" } else { "except" },
                         handler.type_.as_deref(),
                     );
@@ -142,7 +142,7 @@ impl<'a> Visitor<'a> for Collector<'a> {
             Stmt::For(block) => {
                 self.visit_expr(&block.iter);
                 self.push(
-                    Rule::WC103,
+                    Rule::SB103,
                     if block.is_async {
                         "async for over"
                     } else {
@@ -155,7 +155,7 @@ impl<'a> Visitor<'a> for Collector<'a> {
                 self.visit_body(&block.orelse);
             }
             Stmt::While(block) => {
-                self.push(Rule::WC103, "while", Some(&block.test));
+                self.push(Rule::SB103, "while", Some(&block.test));
                 self.visit_expr(&block.test);
                 self.visit_body(&block.body);
                 self.context.truncate(depth);
@@ -165,7 +165,7 @@ impl<'a> Visitor<'a> for Collector<'a> {
                 for item in &block.items {
                     self.visit_expr(&item.context_expr);
                     self.push(
-                        Rule::WC104,
+                        Rule::SB104,
                         if block.is_async { "async with" } else { "with" },
                         Some(&item.context_expr),
                     );

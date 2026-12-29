@@ -31,7 +31,7 @@ fn handler_now_covers_nested_parse() {
     let changes = compare(from, to);
     assert_eq!(changes.len(), 1);
     let item = &changes[0];
-    assert_eq!(item["code"], "WC101");
+    assert_eq!(item["code"], "SB101");
     assert_eq!(item["scope"], "load");
     assert_eq!(item["callee"], "parse");
     assert_eq!(item["before"]["line"], 21);
@@ -68,7 +68,7 @@ fn early_exit_and_equivalent_positive_branch() {
     let new = include_str!("fixtures/early_exit/equivalent.py");
     assert!(compare(old, new).is_empty());
     let changed = compare(old, include_str!("fixtures/early_exit/after.py"));
-    assert_eq!(changed[0]["code"], "WC102");
+    assert_eq!(changed[0]["code"], "SB102");
     assert_eq!(changed[0]["before"]["context"][0], "if ok");
 }
 
@@ -91,7 +91,7 @@ fn loop_context_excludes_iterator_and_else() {
     let new = include_str!("fixtures/loop/after.py");
     let changes = compare(include_str!("fixtures/loop/before.py"), new);
     assert_eq!(changes.len(), 1);
-    assert_eq!(changes[0]["code"], "WC103");
+    assert_eq!(changes[0]["code"], "SB103");
     assert_eq!(changes[0]["callee"], "process");
 }
 
@@ -102,7 +102,7 @@ fn context_managers_enter_left_to_right() {
         include_str!("fixtures/managers/after.py"),
     );
     assert_eq!(changes.len(), 2);
-    assert_eq!(changes[0]["code"], "WC104");
+    assert_eq!(changes[0]["code"], "SB104");
     assert_eq!(
         changes[0]["after"]["context"],
         serde_json::json!(["with a()"])
@@ -201,7 +201,7 @@ fn equivalent_conditional_expressions_keep_the_guard() {
     }
     assert_eq!(
         compare(old, include_str!("fixtures/short_circuit/reversed.py"))[0]["code"],
-        "WC102"
+        "SB102"
     );
 }
 
@@ -213,7 +213,7 @@ fn repeated_calls_follow_their_arguments_not_their_positions() {
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0]["before"]["line"], 2);
     assert_eq!(changes[0]["after"]["line"], 2);
-    assert_eq!(changes[0]["code"], "WC102");
+    assert_eq!(changes[0]["code"], "SB102");
 }
 
 #[test]
@@ -276,7 +276,7 @@ fn worktree_includes_staged_and_unstaged_edits_with_stats_on_stderr() {
 fn same_depth_guard_change_identifies_the_boundary_case() {
     let old = include_str!("fixtures/boundary/before.py");
     let changes = compare(old, include_str!("fixtures/boundary/after.py"));
-    assert_eq!(changes[0]["code"], "WC102");
+    assert_eq!(changes[0]["code"], "SB102");
     assert!(changes[0]["advice"].as_str().unwrap().contains("equality"));
     assert!(compare(old, &old.replace("size", "length")).is_empty());
 }
@@ -287,8 +287,8 @@ fn nested_contexts_report_only_the_changed_boundaries() {
     let new = include_str!("fixtures/nested_contexts/after.py");
     let changes = compare(old, new);
     assert_eq!(changes.len(), 2);
-    assert_eq!(changes[0]["code"], "WC103");
-    assert_eq!(changes[1]["code"], "WC104");
+    assert_eq!(changes[0]["code"], "SB103");
+    assert_eq!(changes[1]["code"], "SB104");
 }
 
 #[test]
