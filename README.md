@@ -106,3 +106,6 @@ See the [evaluation](documentation/evaluation.md) for measurements and limits.
 
 [Configure file and rule ignores](documentation/designs/configuration.md)
 in `pyproject.toml`, or suppress one finding with `# silent-break: ignore[SB101]`.
+
+[Adopt silent-break on GitHub or GitLab](documentation/adoption/README.md)
+with fresh or standing `silent-break:safe` acknowledgments.
