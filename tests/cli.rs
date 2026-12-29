@@ -324,3 +324,75 @@ fn every_fixture_matches_its_directory() {
         }
     }
 }
+
+#[test]
+fn filters_current_file_before_counting_or_failing() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    fs::create_dir_all(dir.join("src/feature")).unwrap();
+    fs::write(
+        dir.join("old.py"),
+        include_str!("fixtures/warning/nested_contexts/before.py"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("src/feature/new.py"),
+        include_str!("fixtures/warning/nested_contexts/after.py"),
+    )
+    .unwrap();
+    let args = [
+        "files",
+        "old.py",
+        "src/feature/new.py",
+        "--json",
+        "--fail-on-change",
+        "--stats",
+    ];
+    fs::write(
+        dir.join("pyproject.toml"),
+        r#"[tool.silent-break.lint.per-file-ignores]
+"src/**/*.py" = ["SB103"]
+"unrelated" = ["SB"]
+"#,
+    )
+    .unwrap();
+    let out = run(dir, &args, 1);
+    let results: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0]["code"], "SB104");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("Findings: 1"));
+    fs::write(
+        dir.join("src/pyproject.toml"),
+        "[tool.silent-break.lint.per-file-ignores]\nfeature=['SB']",
+    )
+    .unwrap();
+    assert_eq!(run(dir, &args, 0).stdout, b"[]\n");
+    run(dir, &[&args[..], &["--isolated"]].concat(), 1);
+    run(dir, &[&args[..], &["--ignore", "SB999"]].concat(), 2);
+    fs::write(dir.join("src/feature/new.py"), "invalid python !").unwrap();
+    run(dir, &args, 0);
+    run(
+        dir,
+        &[&args[..], &["--isolated", "--exclude", "feature"]].concat(),
+        0,
+    );
+}
+
+#[test]
+fn inline_directives_are_local_and_code_specific() {
+    let base = include_str!("fixtures/warning/nested_contexts/before.py");
+    let head = include_str!("fixtures/warning/nested_contexts/after.py");
+    for suffix in [
+        "update()  # noqa: SB103, E501",
+        "# silent-break: ignore[SB103]\n    update()",
+    ] {
+        let results = compare(base, &head.replace("update()", suffix));
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0]["code"], "SB104");
+    }
+    assert_eq!(
+        compare(base, &head.replace("update()", "update('# noqa')")).len(),
+        2
+    );
+    assert!(compare(base, &head.replace("update()", "update()  # noqa")).is_empty());
+}

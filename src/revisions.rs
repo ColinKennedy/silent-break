@@ -1,5 +1,8 @@
 //! Read blobs from the two commits without checking out or importing either tree.
-use crate::Source;
+use crate::{
+    Source,
+    config::{self, Config, Ignored},
+};
 use std::{
     io::{self, BufRead, BufReader, Write},
     process::{Command, Stdio},
@@ -50,7 +53,8 @@ fn read_blob(input: &mut impl Write, output: &mut impl BufRead, id: &str) -> io:
 pub fn compare(
     base: &str,
     head: Option<&str>,
-    mut review: impl FnMut(Source, Source) -> Result<(), String>,
+    config: &mut Config,
+    mut review: impl FnMut(Source, Source, Ignored) -> Result<(), String>,
 ) -> Result<(), String> {
     let base = resolve(base)?;
     let head = head.map(resolve).transpose()?;
@@ -71,13 +75,7 @@ pub fn compare(
     if changes.is_empty() {
         return Ok(());
     }
-    let root = if head.is_none() {
-        Some(std::path::PathBuf::from(
-            git(&["rev-parse", "--show-toplevel"])?.trim_end_matches(['\r', '\n']),
-        ))
-    } else {
-        None
-    };
+    let root = config::root()?;
     let mut child = Command::new("git")
         .args(["cat-file", "--batch"])
         .stdin(Stdio::piped())
@@ -86,20 +84,24 @@ pub fn compare(
         .map_err(|e| format!("git cat-file: {e}"))?;
     let mut input = child.stdin.take().expect("piped stdin");
     let mut output = BufReader::new(child.stdout.take().expect("piped stdout"));
-    let result = review_changes(&changes, &mut review, |id, path| {
-        if let Some(root) = &root
-            && id.bytes().all(|c| c == b'0')
-        {
-            let mut source = Source::read(root.join(path))?;
-            source.path = path.to_owned();
-            return Ok(source);
-        }
-        let text = read_blob(&mut input, &mut output, id).map_err(|e| format!("{path}: {e}"))?;
-        Ok(Source {
-            path: path.to_owned(),
-            text,
-        })
-    });
+    let result = review_changes(
+        &changes,
+        |path| config.ignored(&root.join(path)),
+        &mut review,
+        |id, path| {
+            if head.is_none() && id.bytes().all(|c| c == b'0') {
+                let mut source = Source::read(root.join(path))?;
+                source.path = path.to_owned();
+                return Ok(source);
+            }
+            let text =
+                read_blob(&mut input, &mut output, id).map_err(|e| format!("{path}: {e}"))?;
+            Ok(Source {
+                path: path.to_owned(),
+                text,
+            })
+        },
+    );
     drop(input);
     drop(output);
     let status = child.wait().map_err(|e| e.to_string())?;
@@ -112,7 +114,8 @@ pub fn compare(
 
 fn review_changes(
     changes: &str,
-    review: &mut impl FnMut(Source, Source) -> Result<(), String>,
+    mut policy: impl FnMut(&str) -> Result<Ignored, String>,
+    review: &mut impl FnMut(Source, Source, Ignored) -> Result<(), String>,
     mut blob: impl FnMut(&str, &str) -> Result<Source, String>,
 ) -> Result<(), String> {
     let mut fields = changes.split_terminator('\0');
@@ -129,7 +132,10 @@ fn review_changes(
         };
         // Exclude symlinks, submodules and mode-only changes.
         if old_mode.starts_with(":100") && new_mode.starts_with("100") && old != new {
-            review(blob(old, before)?, blob(new, after)?)?;
+            let ignored = policy(after)?;
+            if !ignored.all() {
+                review(blob(old, before)?, blob(new, after)?, ignored)?;
+            }
         }
     }
     Ok(())

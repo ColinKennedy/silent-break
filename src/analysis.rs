@@ -203,11 +203,19 @@ impl fmt::Display for Finding {
 }
 
 impl Report {
-    pub fn compare(&mut self, before: Source, after: Source) -> Result<(), String> {
+    pub fn compare(
+        &mut self,
+        before: Source,
+        after: Source,
+        ignored: crate::config::Ignored,
+        disabled: bool,
+    ) -> Result<(), String> {
         let base = ruff_python_parser::parse_module(&before.text)
             .map_err(|e| format!("before {}: {e}", before.path))?;
         let head = ruff_python_parser::parse_module(&after.text)
             .map_err(|e| format!("after {}: {e}", after.path))?;
+        let suppressions =
+            crate::config::Suppressions::read(ignored, disabled, &after.text, head.tokens());
         let old = collect::calls(base.suite(), &before.text);
         let new = collect::calls(head.suite(), &after.text);
         self.files += 1;
@@ -225,6 +233,9 @@ impl Report {
                     let from: Vec<_> = previous.context.iter().filter(relevant).copied().collect();
                     let to: Vec<_> = current.context.iter().filter(relevant).copied().collect();
                     if from.len() != to.len() || from.iter().zip(&to).any(|(a, b)| a.changed(b)) {
+                        if suppressions.at(current.line).contains(&format!("{code:?}")) {
+                            continue;
+                        }
                         self.findings.push(Finding {
                             code,
                             scope: key.scope.clone(),

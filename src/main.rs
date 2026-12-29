@@ -1,4 +1,5 @@
 mod analysis;
+mod config;
 mod revisions;
 
 use clap::{Parser, Subcommand};
@@ -7,6 +8,8 @@ use std::{fs, path::PathBuf, process::ExitCode};
 #[derive(Parser)]
 #[command(version, about)]
 struct Cli {
+    #[command(flatten)]
+    options: config::Options,
     #[command(subcommand)]
     input: Input,
     /// Print a JSON array, including [] for a clean comparison.
@@ -53,10 +56,23 @@ impl Source {
 }
 
 fn run(cli: Cli) -> Result<ExitCode, String> {
+    let mut config = config::Config::new(cli.options)?;
     let mut report = analysis::Report::default();
+    let disabled = config.no_inline_ignores;
     match cli.input {
         Input::Files { before, after } => {
-            report.compare(Source::read(before)?, Source::read(after)?)?;
+            let path = after
+                .canonicalize()
+                .map_err(|e| format!("{}: {e}", after.display()))?;
+            let ignored = config.ignored(&path)?;
+            if !ignored.all() {
+                report.compare(
+                    Source::read(before)?,
+                    Source::read(after)?,
+                    ignored,
+                    disabled,
+                )?;
+            }
         }
         Input::Git {
             base,
@@ -69,7 +85,9 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             } else {
                 Some(head.as_deref().unwrap_or("HEAD"))
             };
-            revisions::compare(base, target, |old, new| report.compare(old, new))?;
+            revisions::compare(base, target, &mut config, |old, new, ignored| {
+                report.compare(old, new, ignored, disabled)
+            })?;
         }
     }
 

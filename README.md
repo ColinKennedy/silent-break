@@ -103,3 +103,6 @@ Read the [matching rules and limits](documentation/designs/analysis.md)
 before acting on a finding.
 
 See the [evaluation](documentation/evaluation.md) for measurements and limits.
+
+[Configure file and rule ignores](documentation/designs/configuration.md)
+in `pyproject.toml`, or suppress one finding with `# silent-break: ignore[SB101]`.
