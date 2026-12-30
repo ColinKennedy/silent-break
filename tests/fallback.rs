@@ -46,6 +46,8 @@ fn keep_callbacks_interrupts_and_cancellation_in_default() {
 
 #[test]
 fn changed_fallback_requires_review() {
+    // Windows checkouts may use CRLF, which the multi-line replacement would not match.
+    let source = AFTER.replace("\r\n", "\n");
     for (original, replacement, call) in [
         ("return None", "return False", "cursor.fetchone"),
         ("return \"\"", "return None", "path.exists"),
@@ -56,7 +58,9 @@ fn changed_fallback_requires_review() {
             "record.format",
         ),
     ] {
-        let strict = scan(&AFTER.replacen(original, replacement, 1), &[]);
+        let changed = source.replacen(original, replacement, 1);
+        assert_ne!(changed, source, "{original:?} is not in the fixture");
+        let strict = scan(&changed, &[]);
         assert!(
             strict.iter().any(|item| item["callee"] == call),
             "{strict:?}"
