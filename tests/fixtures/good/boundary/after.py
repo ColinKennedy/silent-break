@@ -1,0 +1,2 @@
+if length < limit:
+    enqueue()
