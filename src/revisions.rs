@@ -112,6 +112,60 @@ pub fn compare(
     Ok(())
 }
 
+/// Only inspect tracked caller candidates when a new guard needs evidence.
+pub fn callers(
+    head: Option<&str>,
+    names: &[String],
+    config: &mut Config,
+    mut inspect: impl FnMut(Source),
+) -> Result<(), String> {
+    let root = config::root()?;
+    let revision = head.map(resolve).transpose()?;
+    let mut command = Command::new("git");
+    command
+        .current_dir(&root)
+        .args(["grep", "-lz", "-F", "--no-textconv"]);
+    for name in names {
+        command.arg("-e").arg(name);
+    }
+    command
+        .args(revision.iter())
+        .args(["--", ":(glob)**/*.py", ":(glob)**/*.pyw"]);
+    let output = command.output().map_err(|e| format!("git grep: {e}"))?;
+    if output.status.code() == Some(1) {
+        return Ok(());
+    }
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+    }
+    let paths = String::from_utf8(output.stdout).map_err(|e| e.to_string())?;
+    for entry in paths.split_terminator('\0') {
+        let path = if revision.is_some() {
+            entry
+                .split_once(':')
+                .ok_or("missing revision in git grep output")?
+                .1
+        } else {
+            entry
+        };
+        if config.ignored(&root.join(path))?.all() {
+            continue;
+        }
+        let text = if revision.is_some() {
+            git(&["cat-file", "blob", entry])?
+        } else {
+            std::fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?
+        };
+        if text.contains("except") {
+            inspect(Source {
+                path: path.to_owned(),
+                text,
+            });
+        }
+    }
+    Ok(())
+}
+
 fn review_changes(
     changes: &str,
     mut policy: impl FnMut(&str) -> Result<Ignored, String>,

@@ -15,6 +15,18 @@ struct Cli {
     /// Print a JSON array, including [] for a clean comparison.
     #[arg(long, global = true)]
     json: bool,
+    /// Print each changed call separately, including its changed boundary lines.
+    #[arg(long, global = true)]
+    per_call: bool,
+    /// Include additional handlers, guard changes and removed filters on *args.
+    #[arg(long, global = true, conflicts_with_all = ["focus", "all_changes"])]
+    expanded: bool,
+    /// Use the broad comparison, including loops and context managers.
+    #[arg(long, global = true, conflicts_with = "focus")]
+    all_changes: bool,
+    /// Experimental shortlist of guard changes. Can miss findings.
+    #[arg(long, global = true, conflicts_with = "fail_on_change")]
+    focus: bool,
     /// Show comparison coverage on stderr, including unmatched calls on each side.
     #[arg(long, global = true)]
     stats: bool,
@@ -57,7 +69,18 @@ impl Source {
 
 fn run(cli: Cli) -> Result<ExitCode, String> {
     let mut config = config::Config::new(cli.options)?;
-    let mut report = analysis::Report::default();
+    let mut report = analysis::Report {
+        mode: if cli.all_changes {
+            analysis::Mode::All
+        } else if cli.focus {
+            analysis::Mode::Focus
+        } else if cli.expanded {
+            analysis::Mode::Expanded
+        } else {
+            analysis::Mode::Strict
+        },
+        ..Default::default()
+    };
     let disabled = config.no_inline_ignores;
     match cli.input {
         Input::Files { before, after } => {
@@ -88,32 +111,38 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             revisions::compare(base, target, &mut config, |old, new, ignored| {
                 report.compare(old, new, ignored, disabled)
             })?;
+            let names = report.pending_functions();
+            if !names.is_empty() {
+                revisions::callers(target, &names, &mut config, |source| {
+                    report.check_callers(source)
+                })?;
+            }
         }
     }
 
+    report.finish_review();
+    let groups = report.items(cli.per_call);
     if cli.stats {
+        let call_count = report.findings.len();
+        let finding_count = groups.len();
         eprintln!(
-            "Files compared: {}. Calls paired: {}. Unpaired before: {}. Unpaired after: {}. Findings: {}.",
+            "Files compared: {}. Calls paired: {}. Unpaired before: {}. Unpaired after: {}. Findings: {finding_count}. Call findings: {call_count}.",
             report.files,
             report.paired,
             report.before - report.paired,
             report.after - report.paired,
-            report.findings.len()
         );
     }
-    let findings = report.findings;
     if cli.json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&findings).map_err(|e| e.to_string())?
-        );
+        let json = serde_json::to_string_pretty(&groups);
+        println!("{}", json.map_err(|e| e.to_string())?);
     } else {
-        for finding in &findings {
-            println!("{finding}");
+        for group in groups {
+            println!("{group}");
         }
     }
     Ok(ExitCode::from(u8::from(
-        cli.fail_on_change && !findings.is_empty(),
+        cli.fail_on_change && !report.findings.is_empty(),
     )))
 }
 

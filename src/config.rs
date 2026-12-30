@@ -10,7 +10,7 @@ use std::{
 };
 
 const TOOL: &str = "silent-break";
-const CODES: &[&str] = &["SB101", "SB102", "SB103", "SB104"];
+const CODES: &[&str] = &["SB101", "SB102", "SB103", "SB104", "SB105", "SB106"];
 
 #[derive(Args)]
 pub struct Options {
